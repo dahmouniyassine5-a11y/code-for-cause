@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each user only touches their own subtree. No global collection exists.
+    match /users/{uid}/profile/{doc} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/donations/{id} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['amount','createdAt','source','status'])
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0 && request.resource.data.amount <= 1000
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.source in ['receipt','manual']
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;   // history is immutable
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
